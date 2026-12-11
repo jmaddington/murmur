@@ -48,8 +48,10 @@ struct PipelineConfig: Sendable {
         }
         let cleanup: RemoteProvider? = switch c.cleanupEngine {
         case .apple: nil
-        case .openrouter: RemoteProvider(kind: .openrouter, baseUrl: nil, apiKey: Keychain.get(.openrouter), model: c.openrouterCleanupModel)
-        case .openaiCompatible: RemoteProvider(kind: .openaiCompatible, baseUrl: c.customCleanupURL, apiKey: Keychain.get(.customCleanup), model: c.customCleanupModel)
+        case .openrouter: RemoteProvider(kind: .openrouter, baseUrl: nil, apiKey: Keychain.get(.openrouter), model: c.openrouterCleanupModel,
+                                         reasoning: c.cleanupReasoning.rawValue)
+        case .openaiCompatible: RemoteProvider(kind: .openaiCompatible, baseUrl: c.customCleanupURL, apiKey: Keychain.get(.customCleanup), model: c.customCleanupModel,
+                                               reasoning: c.cleanupReasoning.rawValue)
         }
         return PipelineConfig(
             engine: c.engine, appleModel: c.appleModel, localModel: c.localModel, locale: Locale(identifier: c.localeIdentifier),

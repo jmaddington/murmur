@@ -26,9 +26,28 @@ pub struct Provider {
     pub api_key: Option<String>,
     #[serde(default)]
     pub model: String,
+    /// Reasoning effort for thinking models: "off", "low", "medium" or
+    /// "high". `None` sends nothing and leaves the model's default.
+    #[serde(default)]
+    pub reasoning: Option<String>,
 }
 
 impl Provider {
+    /// The request field that sets reasoning effort, in this provider's
+    /// dialect: OpenRouter's unified `reasoning` object, or OpenAI's
+    /// `reasoning_effort` (Ollama, LM Studio, OpenAI, Groq...).
+    fn reasoning_param(&self) -> Option<(&'static str, Value)> {
+        let effort = match self.reasoning.as_deref()?.trim() {
+            "off" | "none" => "none",
+            e @ ("minimal" | "low" | "medium" | "high") => e,
+            _ => return None,
+        };
+        Some(match self.kind {
+            ProviderKind::Openrouter => ("reasoning", json!({ "effort": effort, "exclude": true })),
+            ProviderKind::OpenaiCompatible => ("reasoning_effort", json!(effort)),
+        })
+    }
+
     fn base(&self) -> String {
         let b = match (&self.kind, self.base_url.as_deref().map(str::trim)) {
             (_, Some(u)) if !u.is_empty() => u.to_string(),
@@ -134,9 +153,24 @@ fn chat_with_usage(provider: &Provider, messages: Value, timeout_s: u64) -> Resu
     if provider.kind == ProviderKind::Openrouter {
         body["usage"] = json!({ "include": true });
     }
-    let resp: Value = provider
-        .request("POST", "/chat/completions", timeout_s)
-        .send_json(body)
+    let reasoning = provider.reasoning_param();
+    if let Some((key, value)) = &reasoning {
+        body[*key] = value.clone();
+    }
+    let send = |body: &Value| provider.request("POST", "/chat/completions", timeout_s).send_json(body.clone());
+    let resp = match send(&body) {
+        // Some servers / models reject the reasoning field (non-thinking
+        // models, older Ollama, a model that can't turn thinking off).
+        // Retry once without it rather than fail the dictation.
+        Err(ureq::Error::Status(400 | 422, _)) if reasoning.is_some() => {
+            if let Some(o) = body.as_object_mut() {
+                o.remove(reasoning.as_ref().unwrap().0);
+            }
+            send(&body)
+        }
+        r => r,
+    };
+    let resp: Value = resp
         .map_err(http_error)?
         .into_json()
         .map_err(|e| format!("bad response: {e}"))?;
@@ -329,6 +363,24 @@ pub fn list_models(p: &Provider) -> Result<Vec<ModelInfo>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn provider(kind: ProviderKind, reasoning: Option<&str>) -> Provider {
+        Provider { kind, base_url: None, api_key: None, model: "m".into(), reasoning: reasoning.map(str::to_string) }
+    }
+
+    #[test]
+    fn reasoning_params() {
+        assert_eq!(provider(ProviderKind::Openrouter, None).reasoning_param(), None);
+        assert_eq!(
+            provider(ProviderKind::Openrouter, Some("off")).reasoning_param(),
+            Some(("reasoning", json!({ "effort": "none", "exclude": true })))
+        );
+        assert_eq!(
+            provider(ProviderKind::OpenaiCompatible, Some("high")).reasoning_param(),
+            Some(("reasoning_effort", json!("high")))
+        );
+        assert_eq!(provider(ProviderKind::OpenaiCompatible, Some("bogus")).reasoning_param(), None);
+    }
 
     #[test]
     fn parses_judge_replies() {

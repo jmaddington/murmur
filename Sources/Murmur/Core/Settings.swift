@@ -95,6 +95,14 @@ enum TranscriptionEngine: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// How hard a polish model may think before answering. Off by default:
+/// thinking adds seconds of latency and rarely helps a cleanup.
+enum ReasoningEffort: String, Codable, CaseIterable, Identifiable, Sendable {
+    case off, low, medium, high
+    var id: String { rawValue }
+    var label: String { rawValue.capitalized }
+}
+
 enum CleanupEngine: String, Codable, CaseIterable, Identifiable {
     case apple, openrouter, openaiCompatible
     var id: String { rawValue }
@@ -175,6 +183,8 @@ struct Config: Codable {
     var cleanupEngine: CleanupEngine = .apple
     var openrouterCleanupModel = "anthropic/claude-haiku-5.5"
     var cleanupSendsAudio = false
+    /// Applies to OpenRouter and local / custom polish models.
+    var cleanupReasoning: ReasoningEffort = .off
     var customCleanupURL = "http://localhost:11434/v1"
     var customCleanupModel = "llama3.2"
     var cleanupStyle = ""
@@ -224,7 +234,7 @@ struct Config: Codable {
         d(.openrouterTranscribeModel, &openrouterTranscribeModel); d(.customTranscribeURL, &customTranscribeURL)
         d(.customTranscribeModel, &customTranscribeModel); d(.cleanupEnabled, &cleanupEnabled)
         d(.cleanupEngine, &cleanupEngine); d(.openrouterCleanupModel, &openrouterCleanupModel)
-        d(.cleanupSendsAudio, &cleanupSendsAudio); d(.customCleanupURL, &customCleanupURL)
+        d(.cleanupSendsAudio, &cleanupSendsAudio); d(.cleanupReasoning, &cleanupReasoning); d(.customCleanupURL, &customCleanupURL)
         d(.customCleanupModel, &customCleanupModel); d(.cleanupStyle, &cleanupStyle)
         d(.cleanupUsesAppContext, &cleanupUsesAppContext); d(.vocabulary, &vocabulary)
         d(.cleanupUseCustomPrompt, &cleanupUseCustomPrompt); d(.cleanupCustomPrompt, &cleanupCustomPrompt)

@@ -54,7 +54,8 @@ class H(BaseHTTPRequestHandler):
                 text = " ".join(p.get("text", "") for p in user if p.get("type") == "text")
             else:
                 text = user
-            LOG.append({"path": self.path, "model": req["model"], "audio": has_audio})
+            LOG.append({"path": self.path, "model": req["model"], "audio": has_audio,
+                        "reasoning": req.get("reasoning", req.get("reasoning_effort"))})
             usage = {"prompt_tokens": len(system) // 4 + len(text) // 4, "completion_tokens": 12, "cost": 0.0000123}
             if "You grade" in system:
                 score = 9 if req["model"] == "mock/judge" else 5
@@ -63,6 +64,10 @@ class H(BaseHTTPRequestHandler):
             if "Transcribe" in text or "Transcribe" in system:
                 out = "Ship the SwiftUI build tonight" + (" [audio ok]" if has_audio else " [no audio]")
             else:
+                # Polish requests must carry a reasoning setting (off by default).
+                effort = (req.get("reasoning") or {}).get("effort") if "reasoning" in req else req.get("reasoning_effort")
+                if effort not in ("none", "low", "medium", "high"):
+                    return self.reply(400, {"error": {"message": f"bad reasoning setting: {effort!r}"}})
                 body = text.split("<transcript>")[-1].split("</transcript>")[0].strip()
                 tags = []
                 if "Kubernetes" in system: tags.append("vocab ok")

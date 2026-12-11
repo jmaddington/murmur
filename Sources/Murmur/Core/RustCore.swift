@@ -110,6 +110,9 @@ struct RemoteProvider: Codable, Sendable {
     var baseUrl: String?
     var apiKey: String?
     var model: String
+    /// Reasoning effort for thinking models ("off", "low", "medium", "high");
+    /// nil leaves the model's default.
+    var reasoning: String? = nil
 }
 
 struct RemoteModel: Codable, Sendable, Identifiable, Hashable {

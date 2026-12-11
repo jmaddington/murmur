@@ -393,6 +393,7 @@ struct CleanupPane: View {
                         RemoteProvider(kind: .openrouter, baseUrl: nil, apiKey: Keychain.get(.openrouter), model: "")
                     }, audioOnly: settings.config.cleanupSendsAudio)
                 }
+                reasoningPicker
                 Toggle(isOn: $settings.config.cleanupSendsAudio) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Send audio with the transcript")
@@ -412,9 +413,23 @@ struct CleanupPane: View {
                                        apiKey: Keychain.get(.customCleanup), model: "")
                     }, audioOnly: false)
                 }
+                reasoningPicker
                 LabeledContent("API key") { KeychainField(account: .customCleanup, prompt: "Optional") }
             }
         }
+    }
+
+    private var reasoningPicker: some View {
+        Picker(selection: $settings.config.cleanupReasoning) {
+            ForEach(ReasoningEffort.allCases) { Text($0.label).tag($0) }
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Reasoning")
+                Text("For thinking models. Off is fastest; higher levels add seconds to each dictation.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+        }
+        .pickerStyle(.segmented)
     }
 
     @ViewBuilder private var promptSection: some View {

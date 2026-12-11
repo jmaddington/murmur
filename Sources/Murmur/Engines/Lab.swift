@@ -260,11 +260,13 @@ final class Lab {
             cfg.cleanupEngine = .apple
         case .openrouter(let model):
             cfg.cleanupEngine = .openrouter
-            cfg.cleanupProvider = RemoteProvider(kind: .openrouter, baseUrl: nil, apiKey: Keychain.get(.openrouter), model: model)
+            cfg.cleanupProvider = RemoteProvider(kind: .openrouter, baseUrl: nil, apiKey: Keychain.get(.openrouter), model: model,
+                                                 reasoning: c.cleanupReasoning.rawValue)
         case .custom:
             cfg.cleanupEngine = .openaiCompatible
             cfg.cleanupProvider = RemoteProvider(kind: .openaiCompatible, baseUrl: c.customCleanupURL,
-                                                 apiKey: Keychain.get(.customCleanup), model: c.customCleanupModel)
+                                                 apiKey: Keychain.get(.customCleanup), model: c.customCleanupModel,
+                                                 reasoning: c.cleanupReasoning.rawValue)
         }
         switch p {
         case .builtIn: cfg.cleanupCustomPrompt = nil
